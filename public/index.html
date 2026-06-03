@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Manager</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📋</text></svg>" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --todo: #64748b;
+      --progress: #f59e0b;
+      --done: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.6rem; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); margin-bottom: 24px; font-size: 0.9rem; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    input, textarea, select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 60px; }
+    .row { display: flex; gap: 12px; margin-bottom: 14px; }
+    .row > div { flex: 1; }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 10px 16px;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { color: var(--text); }
+    .btn-danger { background: transparent; color: var(--danger); padding: 6px 10px; font-size: 0.8rem; }
+    .btn-danger:hover { background: rgba(239,68,68,0.1); }
+
+    .task {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .task:last-child { border-bottom: none; }
+    .task-main { flex: 1; min-width: 0; }
+    .task-title { font-weight: 500; word-break: break-word; }
+    .task-title.done { text-decoration: line-through; color: var(--muted); }
+    .task-desc { font-size: 0.85rem; color: var(--muted); margin-top: 2px; word-break: break-word; }
+    .task-meta { font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge-TODO { background: rgba(100,116,139,0.2); color: var(--todo); }
+    .badge-IN_PROGRESS { background: rgba(245,158,11,0.15); color: var(--progress); }
+    .badge-DONE { background: rgba(34,197,94,0.15); color: var(--done); }
+
+    .task select { width: auto; padding: 4px 8px; font-size: 0.8rem; }
+
+    .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+    .pagination { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 18px; }
+    .pagination span { font-size: 0.85rem; color: var(--muted); }
+
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--card); border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      padding: 12px 18px; border-radius: 8px;
+      opacity: 0; transform: translateY(10px); transition: all 0.2s;
+      max-width: 320px; font-size: 0.9rem;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { border-left-color: var(--danger); }
+    .actions { display: flex; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📋 Task Manager</h1>
+    <p class="subtitle">Простой менеджер задач на NestJS + TypeORM (SQLite)</p>
+
+    <div class="card">
+      <form id="create-form">
+        <div class="row">
+          <div>
+            <label for="title">Название *</label>
+            <input id="title" name="title" placeholder="Что нужно сделать?" required maxlength="255" />
+          </div>
+          <div style="flex: 0 0 160px;">
+            <label for="status">Статус</label>
+            <select id="status" name="status">
+              <option value="TODO">TODO</option>
+              <option value="IN_PROGRESS">IN_PROGRESS</option>
+              <option value="DONE">DONE</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <label for="description">Описание</label>
+          <textarea id="description" name="description" placeholder="Необязательно"></textarea>
+        </div>
+        <button type="submit" class="btn-primary">Добавить задачу</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div id="list"><div class="empty">Загрузка…</div></div>
+      <div class="pagination" id="pagination" style="display:none;">
+        <button class="btn-ghost" id="prev">← Назад</button>
+        <span id="page-info"></span>
+        <button class="btn-ghost" id="next">Вперёд →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API = '/tasks';
+    let currentPage = 1;
+    let totalPages = 1;
+
+    const STATUSES = ['TODO', 'IN_PROGRESS', 'DONE'];
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg, isError = false) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.className = 'toast show' + (isError ? ' error' : '');
+      setTimeout(() => { t.className = 'toast' + (isError ? ' error' : ''); }, 2600);
+    }
+
+    function fmtDate(iso) {
+      return new Date(iso).toLocaleString('ru-RU', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit',
+      });
+    }
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s ?? '';
+      return d.innerHTML;
+    }
+
+    async function api(method, path = '', body) {
+      const opts = { method, headers: {} };
+      if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+      const res = await fetch(API + path, opts);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const msg = Array.isArray(err.message) ? err.message.join(', ') : (err.message || res.statusText);
+        throw new Error(msg);
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    async function load() {
+      try {
+        const result = await api('GET', `?page=${currentPage}&limit=10`);
+        totalPages = result.totalPages;
+        render(result);
+      } catch (e) {
+        $('list').innerHTML = `<div class="empty">Ошибка загрузки: ${esc(e.message)}</div>`;
+      }
+    }
+
+    function statusOptions(current) {
+      return STATUSES.map(s =>
+        `<option value="${s}" ${s === current ? 'selected' : ''}>${s}</option>`
+      ).join('');
+    }
+
+    function render(result) {
+      const list = $('list');
+      if (!result.data.length) {
+        list.innerHTML = '<div class="empty">Задач пока нет. Создайте первую! 🎉</div>';
+        $('pagination').style.display = 'none';
+        return;
+      }
+
+      list.innerHTML = result.data.map(t => `
+        <div class="task" data-id="${t.id}">
+          <div class="task-main">
+            <div class="task-title ${t.status === 'DONE' ? 'done' : ''}">${esc(t.title)}</div>
+            ${t.description ? `<div class="task-desc">${esc(t.description)}</div>` : ''}
+            <div class="task-meta">создано ${fmtDate(t.createdAt)}</div>
+          </div>
+          <div class="actions" style="flex-direction:column; align-items:flex-end; gap:8px;">
+            <span class="badge badge-${t.status}">${t.status.replace('_', ' ')}</span>
+            <select class="status-select">${statusOptions(t.status)}</select>
+            <button class="btn-danger delete-btn">Удалить</button>
+          </div>
+        </div>
+      `).join('');
+
+      $('pagination').style.display = result.totalPages > 1 ? 'flex' : 'none';
+      $('page-info').textContent = `Стр. ${result.page} из ${result.totalPages} · всего ${result.total}`;
+      $('prev').disabled = result.page <= 1;
+      $('next').disabled = result.page >= result.totalPages;
+
+      list.querySelectorAll('.task').forEach(el => {
+        const id = el.dataset.id;
+        el.querySelector('.status-select').addEventListener('change', (e) =>
+          changeStatus(id, e.target.value));
+        el.querySelector('.delete-btn').addEventListener('click', () => remove(id));
+      });
+    }
+
+    async function changeStatus(id, status) {
+      try {
+        await api('PATCH', `/${id}`, { status });
+        toast('Статус обновлён');
+        load();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function remove(id) {
+      if (!confirm('Удалить задачу?')) return;
+      try {
+        await api('DELETE', `/${id}`);
+        toast('Задача удалена');
+        const itemsOnPage = document.querySelectorAll('.task').length;
+        if (itemsOnPage === 1 && currentPage > 1) currentPage--;
+        load();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    $('create-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const body = {
+        title: form.title.value.trim(),
+        status: form.status.value,
+      };
+      const desc = form.description.value.trim();
+      if (desc) body.description = desc;
+
+      try {
+        await api('POST', '', body);
+        form.reset();
+        currentPage = 1;
+        toast('Задача создана');
+        load();
+      } catch (e) { toast(e.message, true); }
+    });
+
+    $('prev').addEventListener('click', () => { if (currentPage > 1) { currentPage--; load(); } });
+    $('next').addEventListener('click', () => { if (currentPage < totalPages) { currentPage++; load(); } });
+
+    load();
+  </script>
+</body>
+</html>
